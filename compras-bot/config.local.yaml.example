@@ -1,0 +1,25 @@
+# Configuração local com segredos - COPIE PARA config.local.yaml E PREENCHA
+# NUNCA COMMITE ESTE ARQUIVO (já está no .gitignore)
+
+# Certificado Digital A1
+certificate:
+  path: "./certificados/seu-certificado.pfx"
+  password: "sua-senha-do-certificado"
+  subject_cnpj: "00.000.000/0000-00"
+
+# Gov.br (alternativa se não tiver certificado A1)
+govbr:
+  enabled: false
+  cpf: "000.000.000-00"
+  password: "sua-senha-govbr"
+  totp_secret: "SEU_SECRETO_TOTP_BASE32"
+  session_token: ""
+  session_cookies: ""
+
+# Webhook para notificações (Discord, Slack, Telegram, etc)
+notifications:
+  webhook_url: "https://seu-webhook.com/endpoint"
+
+# Segurança da API web
+security:
+  session_secret: "gere-uma-chave-aleatoria-longa-com-openssl-rand-hex-32"

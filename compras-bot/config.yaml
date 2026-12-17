@@ -1,0 +1,165 @@
+# Configuração do Robô de Lances - Compras.gov.br
+# Copie para config.local.yaml e preencha os segredos (NÃO commite config.local.yaml)
+
+server:
+  host: "0.0.0.0"
+  port: 3000
+  cors:
+    origin: "*"
+
+# Certificado Digital A1 (.pfx) - Obrigatório para mTLS
+certificate:
+  # Caminho do arquivo .pfx (relativo à raiz do projeto ou absoluto)
+  path: "./certificados/certificado.pfx"
+  # Senha do certificado (use variável de ambiente CERT_PASSWORD em produção)
+  password: "${CERT_PASSWORD}"
+  # CNPJ/CPF do certificado (para validação)
+  subject_cnpj: ""
+
+# Autenticação alternativa via Gov.br (Bearer Token / Cookies)
+# Use apenas se não tiver certificado A1
+govbr:
+  enabled: false
+  cpf: "${GOVBR_CPF}"
+  password: "${GOVBR_PASSWORD}"
+  totp_secret: "${GOVBR_TOTP_SECRET}"
+  # Token de sessão reaproveitado (opcional)
+  session_token: "${GOVBR_SESSION_TOKEN}"
+  # Cookies de sessão (formato: nome=valor; nome2=valor2)
+  session_cookies: "${GOVBR_SESSION_COOKIES}"
+
+# Configurações do portal Compras.gov.br
+portal:
+  base_url: "https://www.compras.gov.br"
+  comprasnet_url: "https://comprasnet.gov.br"
+  # Endpoints da API (podem mudar - monitore Network tab)
+  endpoints:
+    login: "/api/auth/login"
+    biddings_list: "/api/biddings"
+    bidding_detail: "/api/biddings/{id}"
+    bidding_items: "/api/biddings/{id}/items"
+    place_bid: "/api/biddings/{id}/items/{itemId}/bids"
+    bid_history: "/api/biddings/{id}/items/{itemId}/bids/history"
+    current_lowest: "/api/biddings/{id}/items/{itemId}/lowest"
+    session_status: "/api/session/status"
+  # Headers padrão
+  headers:
+    user_agent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    accept: "application/json, text/plain, */*"
+    accept_language: "pt-BR,pt;q=0.9,en;q=0.8"
+    origin: "https://www.compras.gov.br"
+    referer: "https://www.compras.gov.br/"
+
+# Estratégias de lances
+strategies:
+  # Estratégia padrão usada quando não especificada
+  default: "minimum_decrement"
+  # Configurações por estratégia
+  minimum_decrement:
+    enabled: true
+    # Decremento fixo em centavos (ex: 1 = R$ 0,01)
+    fixed_decrement_cents: 1
+    # Ou decremento percentual (ex: 0.5 = 0,5%)
+    percentage_decrement: null
+    # Lance mínimo absoluto (não desce abaixo disso)
+    absolute_minimum: null
+  target_bid:
+    enabled: true
+    # Valores alvo por item (chave = itemId ou "default")
+    targets: {}
+  competitive:
+    enabled: true
+    # Reage a lances de concorrentes
+    react_to_competitors: true
+    # Margem de reação em centavos
+    reaction_margin_cents: 1
+    # Máximo de reações por minuto
+    max_reactions_per_minute: 10
+  time_based:
+    enabled: true
+    # Agendamento via cron (ex: "0 9 * * 1-5" = 9h seg-sex)
+    schedule: "0 9 * * 1-5"
+    # Estratégia a executar no horário
+    strategy: "minimum_decrement"
+
+# Configurações de lance
+bidding:
+  # Intervalo mínimo entre lances (ms) - respeite limites do portal
+  min_interval_ms: 3000
+  # Intervalo máximo (ms) - jitter aleatório
+  max_interval_ms: 8000
+  # Timeout de requisição (ms)
+  request_timeout_ms: 15000
+  # Tentativas em caso de erro
+  max_retries: 3
+  # Backoff exponencial base (ms)
+  retry_base_ms: 1000
+  # Validar lance antes de enviar (simulação)
+  validate_before_send: true
+  # Parar ao atingir valor mínimo
+  stop_at_minimum: true
+
+# Monitoramento de pregões
+monitoring:
+  # Intervalo de verificação de novos pregões (ms)
+  check_interval_ms: 60000
+  # Filtros de pregões a monitorar
+  filters:
+    # UASGs (códigos de unidades compradoras)
+    uasgs: []
+    # Modalidades: "pregao_eletronico_srp", "pregao_eletronico", "dispensa_eletronica", "concorrencia_eletronica"
+    modalities: ["pregao_eletronico_srp", "pregao_eletronico", "dispensa_eletronica", "concorrencia_eletronica"]
+    # Palavras-chave no objeto do pregão
+    keywords: []
+    # Valor mínimo estimado (centavos)
+    min_estimated_value_cents: 0
+    # Valor máximo estimado (centavos)
+    max_estimated_value_cents: null
+    # Status: "aberta", "em_andamento", "encerrada"
+    status: ["aberta", "em_andamento"]
+  # Auto-inscrever em pregões que passam no filtro
+  auto_enroll: false
+
+# Logging
+logging:
+  level: "info"
+  # Diretório de logs
+  dir: "./logs"
+  # Rotação diária
+  daily_rotate: true
+  # Manter logs por N dias
+  max_days: 30
+  # Tamanho máximo por arquivo (ex: "10m")
+  max_size: "10m"
+  # Log de auditoria separado (obrigatório para compliance)
+  audit:
+    enabled: true
+    dir: "./logs/audit"
+    max_days: 365
+
+# Notificações (opcional)
+notifications:
+  webhook_url: "${WEBHOOK_URL}"
+  events:
+    - "bid_placed"
+    - "bid_won"
+    - "bid_lost"
+    - "error"
+    - "session_expired"
+    - "bidding_discovered"
+
+# Banco de dados (SQLite leve - arquivo único)
+database:
+  path: "./data/compras-bot.db"
+  # Backup automático
+  backup_interval_hours: 24
+  backup_dir: "./backups"
+
+# Segurança
+security:
+  # Chave para assinar tokens de sessão web
+  session_secret: "${SESSION_SECRET}"
+  # Rate limiting da API web
+  rate_limit:
+    window_ms: 60000
+    max_requests: 100

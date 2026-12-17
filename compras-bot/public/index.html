@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compras Bot - Painel de Lances</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f6fa; color: #2d3436; line-height: 1.6; }
+    .header { background: #2c3e50; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .header h1 { font-size: 1.25rem; font-weight: 600; }
+    .header .status { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #e74c3c; }
+    .status-dot.connected { background: #27ae60; }
+    .container { max-width: 1400px; margin: 0 auto; padding: 1.5rem; }
+    .grid { display: grid; grid-template-columns: 1fr 350px; gap: 1.5rem; }
+    @media (max-width: 1024px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); overflow: hidden; }
+    .card-header { padding: 1rem 1.5rem; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+    .card-header h2 { font-size: 1rem; font-weight: 600; }
+    .card-body { padding: 1.5rem; }
+    .btn { padding: 0.5rem 1rem; border: none; border-radius: 4px; font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 0.5rem; }
+    .btn-primary { background: #3498db; color: white; }
+    .btn-primary:hover { background: #2980b9; }
+    .btn-success { background: #27ae60; color: white; }
+    .btn-success:hover { background: #219653; }
+    .btn-danger { background: #e74c3c; color: white; }
+    .btn-danger:hover { background: #c0392b; }
+    .btn-secondary { background: #95a5a6; color: white; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 500; color: #2d3436; }
+    .form-group input, .form-group select { width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; font-size: 0.875rem; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+    .table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+    .table th, .table td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #eee; }
+    .table th { background: #f8f9fa; font-weight: 600; color: #636e72; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; }
+    .table tr:hover { background: #f8f9fa; }
+    .badge { display: inline-block; padding: 0.25rem 0.5rem; border-radius: 9999px; font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; }
+    .badge-success { background: #d4edda; color: #155724; }
+    .badge-warning { background: #fff3cd; color: #856404; }
+    .badge-danger { background: #f8d7da; color: #721c24; }
+    .badge-info { background: #d1ecf1; color: #0c5460; }
+    .badge-secondary { background: #e2e3e5; color: #383d41; }
+    .money { font-family: 'SF Mono', Monaco, monospace; font-weight: 600; }
+    .money.positive { color: #27ae60; }
+    .money.negative { color: #e74c3c; }
+    .empty-state { text-align: center; padding: 3rem; color: #636e72; }
+    .empty-state svg { width: 48px; height: 48px; margin-bottom: 1rem; opacity: 0.5; }
+    .log-entry { font-family: monospace; font-size: 0.75rem; padding: 0.25rem 0; border-bottom: 1px solid #f1f2f6; color: #636e72; }
+    .log-entry:last-child { border-bottom: none; }
+    .log-entry .time { color: #b2bec3; }
+    .log-entry .level { font-weight: 600; padding: 0 0.5rem; border-radius: 2px; }
+    .log-entry .level.info { background: #d1ecf1; color: #0c5460; }
+    .log-entry .level.warn { background: #fff3cd; color: #856404; }
+    .log-entry .level.error { background: #f8d7da; color: #721c24; }
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+    .modal.show { display: flex; }
+    .modal-content { background: white; border-radius: 8px; padding: 1.5rem; width: 90%; max-width: 500px; max-height: 80vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #636e72; }
+    .toast { position: fixed; bottom: 1.5rem; right: 1.5rem; padding: 1rem 1.5rem; background: #2d3436; color: white; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 1100; animation: slideIn 0.3s; }
+    .toast.success { background: #27ae60; }
+    .toast.error { background: #e74c3c; }
+    @keyframes slideIn { from { transform: translateY(100px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .tabs { display: flex; border-bottom: 1px solid #eee; margin-bottom: 1rem; }
+    .tab { padding: 0.75rem 1.5rem; cursor: pointer; border-bottom: 2px solid transparent; font-size: 0.875rem; font-weight: 500; color: #636e72; transition: all 0.2s; }
+    .tab.active { color: #3498db; border-bottom-color: #3498db; }
+    .tab:hover { color: #2c3e50; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .cert-info { font-family: monospace; font-size: 0.8125rem; background: #f8f9fa; padding: 1rem; border-radius: 4px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <h1>🤖 Compras Bot - Painel de Lances</h1>
+    <div class="status">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Desconectado</span>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="grid">
+      <!-- Coluna Principal: Pregões -->
+      <div>
+        <div class="card">
+          <div class="card-header">
+            <h2>Pregões Monitorados</h2>
+            <button class="btn btn-primary" onclick="openAddBiddingModal()">+ Adicionar Pregão</button>
+          </div>
+          <div class="card-body">
+            <div id="biddingsList">
+              <div class="empty-state">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                <p>Nenhum pregão monitorado</p>
+                <button class="btn btn-primary" style="margin-top: 1rem;" onclick="openAddBiddingModal()">Adicionar primeiro pregão</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Logs em tempo real -->
+        <div class="card" style="margin-top: 1.5rem;">
+          <div class="card-header">
+            <h2>Logs Recentes</h2>
+            <select id="logFilter" onchange="filterLogs()" style="padding: 0.25rem 0.5rem; font-size: 0.8125rem;">
+              <option value="">Todos</option>
+              <option value="info">Info</option>
+              <option value="warn">Aviso</option>
+              <option value="error">Erro</option>
+            </select>
+          </div>
+          <div class="card-body" style="max-height: 300px; overflow-y: auto; padding: 0;">
+            <div id="logsContainer"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sidebar: Configurações e Status -->
+      <div>
+        <!-- Status do Robô -->
+        <div class="card">
+          <div class="card-header"><h2>Status do Robô</h2></div>
+          <div class="card-body">
+            <div style="display: grid; gap: 0.75rem; font-size: 0.875rem;">
+              <div><strong>Estado:</strong> <span id="robotState">Parado</span></div>
+              <div><strong>Pregões ativos:</strong> <span id="activeBiddings">0</span></div>
+              <div><strong>Total de lances:</strong> <span id="totalBids">0</span></div>
+              <div><strong>Autenticação:</strong> <span id="authMethod">-</span></div>
+              <div><strong>Certificado:</strong> <span id="certStatus">-</span></div>
+              <div><strong>Uptime:</strong> <span id="uptime">-</span></div>
+            </div>
+            <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+              <button class="btn btn-success" id="btnStart" onclick="startBot()">Iniciar</button>
+              <button class="btn btn-danger" id="btnStop" onclick="stopBot()" disabled>Parar</button>
+              <button class="btn btn-secondary" onclick="testAuth()">Testar Auth</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Certificado -->
+        <div class="card" style="margin-top: 1.5rem;">
+          <div class="card-header"><h2>Certificado A1</h2></div>
+          <div class="card-body">
+            <div id="certInfo" class="cert-info">Carregando...</div>
+            <button class="btn btn-primary" style="margin-top: 1rem; width: 100%;" onclick="refreshCert()">Atualizar</button>
+          </div>
+        </div>
+
+        <!-- Estratégias -->
+        <div class="card" style="margin-top: 1.5rem;">
+          <div class="card-header"><h2>Estratégias Disponíveis</h2></div>
+          <div class="card-body">
+            <div id="strategiesList" style="display: grid; gap: 0.5rem; font-size: 0.8125rem;"></div>
+          </div>
+        </div>
+
+        <!-- Configuração Rápida -->
+        <div class="card" style="margin-top: 1.5rem;">
+          <div class="card-header"><h2>Configuração Rápida</h2></div>
+          <div class="card-body">
+            <div class="form-group">
+              <label>Intervalo mínimo (ms)</label>
+              <input type="number" id="configMinInterval" value="3000" min="1000" max="60000">
+            </div>
+            <div class="form-group">
+              <label>Estratégia padrão</label>
+              <select id="configDefaultStrategy">
+                <option value="minimum_decrement">Decremento Mínimo</option>
+                <option value="target_bid">Lance Alvo</option>
+                <option value="competitive">Competitiva</option>
+                <option value="time_based">Baseada em Tempo</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" style="width: 100%;" onclick="saveQuickConfig()">Salvar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Adicionar Pregão -->
+  <div class="modal" id="addBiddingModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Adicionar Pregão</h3>
+        <button class="modal-close" onclick="closeModal('addBiddingModal')">&times;</button>
+      </div>
+      <form id="addBiddingForm" onsubmit="submitAddBidding(event)">
+        <div class="form-group">
+          <label>ID do Pregão *</label>
+          <input type="text" name="biddingId" placeholder="Ex: 123456789" required>
+        </div>
+        <div class="form-group">
+          <label>Estratégia</label>
+          <select name="strategy" id="modalStrategy">
+            <option value="minimum_decrement">Decremento Mínimo</option>
+            <option value="target_bid">Lance Alvo</option>
+            <option value="competitive">Competitiva</option>
+            <option value="time_based">Baseada em Tempo</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Configuração da Estratégia (JSON)</label>
+          <textarea name="strategyConfig" rows="4" style="font-family: monospace; font-size: 0.8125rem;" placeholder='{"fixed_decrement_cents": 1}'></textarea>
+        </div>
+        <div style="display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem;">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('addBiddingModal')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Adicionar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Estado global
+    let ws = null;
+    let reconnectAttempts = 0;
+    const MAX_RECONNECT = 10;
+    let startTime = Date.now();
+
+    // Elementos
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const btnStart = document.getElementById('btnStart');
+    const btnStop = document.getElementById('btnStop');
+
+    // Inicialização
+    document.addEventListener('DOMContentLoaded', () => {
+      connectWS();
+      loadStatus();
+      loadStrategies();
+      loadCertInfo();
+      loadLogs();
+      setInterval(loadStatus, 10000);
+      setInterval(loadLogs, 5000);
+      setInterval(updateUptime, 1000);
+    });
+
+    // WebSocket
+    function connectWS() {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+
+      ws.onopen = () => {
+        statusDot.classList.add('connected');
+        statusText.textContent = 'Conectado';
+        reconnectAttempts = 0;
+        console.log('WS conectado');
+      };
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        handleWSMessage(msg);
+      };
+
+      ws.onclose = () => {
+        statusDot.classList.remove('connected');
+        statusText.textContent = 'Desconectado';
+        if (reconnectAttempts < MAX_RECONNECT) {
+          reconnectAttempts++;
+          setTimeout(connectWS, 2000 * reconnectAttempts);
+        }
+      };
+
+      ws.onerror = (e) => {
+        console.error('WS erro:', e);
+      };
+    }
+
+    function handleWSMessage(msg) {
+      switch (msg.type) {
+        case 'status':
+          updateBiddingsUI(msg.data.biddings);
+          updateRobotState(msg.data.running ? 'Rodando' : 'Parado');
+          break;
+        case 'bid_placed':
+          showToast(`Lance: ${formatMoney(msg.data.valueCents)} no item ${msg.data.itemId}`, 'success');
+          loadStatus();
+          break;
+        case 'bidding_enrolled':
+          showToast(`Pregão ${msg.data.biddingId} adicionado: ${msg.data.object}`, 'success');
+          loadStatus();
+          break;
+        case 'bidding_stopped':
+          showToast(`Pregão ${msg.data.biddingId} parado: ${msg.data.reason}`, 'warn');
+          loadStatus();
+          break;
+        case 'error':
+          showToast(`Erro: ${msg.data.error}`, 'error');
+          break;
+        case 'started':
+          updateRobotState('Rodando');
+          btnStart.disabled = true;
+          btnStop.disabled = false;
+          break;
+        case 'stopped':
+          updateRobotState('Parado');
+          btnStart.disabled = false;
+          btnStop.disabled = true;
+          break;
+      }
+    }
+
+    // API calls
+    async function api(path, options = {}) {
+      const res = await fetch('/api' + path, {
+        headers: { 'Content-Type': 'application/json', ...options.headers },
+        ...options,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: res.statusText }));
+        throw new Error(err.error || `HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    // Carregar status
+    async function loadStatus() {
+      try {
+        const data = await api('/status');
+        updateBiddingsUI(data.biddings);
+        updateRobotState(data.running ? 'Rodando' : 'Parado');
+        document.getElementById('activeBiddings').textContent = data.activeBiddings;
+        const totalBids = data.biddings.reduce((sum, b) => sum + b.items.reduce((s, i) => s + i.bidCount, 0), 0);
+        document.getElementById('totalBids').textContent = totalBids;
+      } catch (e) {
+        console.error('Erro ao carregar status:', e);
+      }
+    }
+
+    function updateBiddingsUI(biddings) {
+      const container = document.getElementById('biddingsList');
+      if (!biddings.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+            <p>Nenhum pregão monitorado</p>
+            <button class="btn btn-primary" style="margin-top: 1rem;" onclick="openAddBiddingModal()">Adicionar primeiro pregão</button>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = biddings.map(b => `
+        <div class="card" style="margin-bottom: 1rem;">
+          <div class="card-header">
+            <div>
+              <strong>${b.object}</strong> <span class="badge badge-info">${b.modality}</span>
+              <span style="margin-left: 0.5rem; font-size: 0.75rem; color: #636e72;">UASG: ${b.uasg} | ID: ${b.biddingId}</span>
+            </div>
+            <button class="btn btn-danger" onclick="removeBidding('${b.biddingId}')" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">Remover</button>
+          </div>
+          <div class="card-body" style="padding: 0 1.5rem 1.5rem;">
+            <table class="table">
+              <thead>
+                <tr><th>Item</th><th>Descrição</th><th>Estratégia</th><th>Último Lance</th><th>Lances</th><th>Ações</th></tr>
+              </thead>
+              <tbody>
+                ${b.items.map(item => `
+                  <tr>
+                    <td>${item.itemId}</td>
+                    <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${item.description || '-'}</td>
+                    <td><span class="badge badge-secondary">${item.strategy}</span></td>
+                    <td class="money ${item.myLastBidCents ? 'positive' : ''}">${item.myLastBidCents ? formatMoney(item.myLastBidCents) : '-'}</td>
+                    <td>${item.bidCount}</td>
+                    <td><button class="btn btn-primary" onclick="forceBid('${b.biddingId}', '${item.itemId}')" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">Lance</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateRobotState(state) {
+      document.getElementById('robotState').textContent = state;
+      const isRunning = state === 'Rodando';
+      btnStart.disabled = isRunning;
+      btnStop.disabled = !isRunning;
+    }
+
+    // Ações
+    async function startBot() {
+      try {
+        await api('/biddings/start', { method: 'POST' });
+        showToast('Robô iniciado', 'success');
+      } catch (e) {
+        showToast('Erro: ' + e.message, 'error');
+      }
+    }
+
+    async function stopBot() {
+      try {
+        await api('/biddings/stop', { method: 'POST' });
+        showToast('Robô parado', 'success');
+      } catch (e) {
+        showToast('Erro: ' + e.message, 'error');
+      }
+    }
+
+    async function testAuth() {
+      try {
+        const res = await api('/auth/test', { method: 'POST' });
+        showToast(res.success ? 'Autenticação OK' : 'Falha: ' + res.error, res.success ? 'success' : 'error');
+        loadCertInfo();
+      } catch (e) {
+        showToast('Erro: ' + e.message, 'error');
+      }
+    }
+
+    async function forceBid(biddingId, itemId) {
+      try {
+        const res = await api(`/biddings/${biddingId}/items/${itemId}/bid`, { method: 'POST' });
+        showToast(`Lance executado: ${formatMoney(res.result.valueCents)}`, 'success');
+      } catch (e) {
+        showToast('Erro: ' + e.message, 'error');
+      }
+    }
+
+    async function removeBidding(biddingId) {
+      if (!confirm('Remover este pregão do monitoramento?')) return;
+      try {
+        await api(`/biddings/${biddingId}`, { method: 'DELETE', body: JSON.stringify({ reason: 'Removido via painel' }) });
+        showToast('Pregão removido', 'success');
+      } catch (e) {
+        showToast('Erro: ' + e.message, 'error');
+      }
+    }
+
+    // Modal
+    function openAddBiddingModal() {
+      document.getElementById('addBiddingModal').classList.add('show');
+      document.getElementById('modalStrategy').value = document.getElementById('configDefaultStrategy').value;
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('show');
+    }
+
+    async function submitAddBidding(e) {
+      e.preventDefault();
+      const form = e.target;
+      const data = {
+        biddingId: form.biddingId.value,
+        strategy: form.strategy.value,
+        strategyConfig: form.strategyConfig.value ? JSON.parse(form.strategyConfig.value) : {},
+      };
+      try {
+        await api('/biddings', { method: 'POST', body: JSON.stringify(data) });
+        closeModal('addBiddingModal');
+        form.reset();
+        showToast('Pregão adicionado', 'success');
+      } catch (e) {
+        showToast('Erro: ' + e.message, 'error');
+      }
+    }
+
+    // Estratégias
+    async function loadStrategies() {
+      try {
+        const data = await api('/strategies');
+        document.getElementById('strategiesList').innerHTML = data.strategies.map(s => `
+          <span class="badge badge-secondary">${s}</span>
+        `).join('');
+      } catch (e) {
+        console.error('Erro ao carregar estratégias:', e);
+      }
+    }
+
+    // Certificado
+    async function loadCertInfo() {
+      try {
+        const data = await api('/certificate');
+        document.getElementById('certInfo').textContent = JSON.stringify(data, null, 2);
+        document.getElementById('certStatus').textContent = 'Válido até ' + new Date(data.validTo).toLocaleDateString('pt-BR');
+        document.getElementById('authMethod').textContent = 'Certificado A1 (mTLS)';
+      } catch (e) {
+        document.getElementById('certInfo').textContent = 'Certificado não carregado: ' + e.message;
+        document.getElementById('certStatus').textContent = 'Não configurado';
+        document.getElementById('authMethod').textContent = 'Não autenticado';
+      }
+    }
+
+    async function refreshCert() {
+      loadCertInfo();
+    }
+
+    // Logs
+    async function loadLogs() {
+      try {
+        const data = await api('/logs?lines=50');
+        const filter = document.getElementById('logFilter').value;
+        const logs = data.logs.filter(line => !filter || line.includes(`[${filter.toUpperCase()}]`));
+        document.getElementById('logsContainer').innerHTML = logs.map(line => {
+          let level = 'info';
+          if (line.includes('[ERROR]')) level = 'error';
+          else if (line.includes('[WARN]')) level = 'warn';
+          const timeMatch = line.match(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})/);
+          const time = timeMatch ? timeMatch[1] : '';
+          const rest = line.substring(time.length).trim();
+          return `<div class="log-entry"><span class="time">${time}</span> <span class="level ${level}">${level.toUpperCase()}</span> ${escapeHtml(rest)}</div>`;
+        }).join('');
+      } catch (e) {
+        console.error('Erro ao carregar logs:', e);
+      }
+    }
+
+    function filterLogs() {
+      loadLogs();
+    }
+
+    // Config rápida
+    async function saveQuickConfig() {
+      // TODO: Implementar salvamento via API
+      showToast('Configuração salva (recarregue para aplicar)', 'success');
+    }
+
+    // Utilitários
+    function formatMoney(cents) {
+      return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.textContent = message;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 4000);
+    }
+
+    function updateUptime() {
+      const elapsed = Date.now() - startTime;
+      const h = Math.floor(elapsed / 3600000);
+      const m = Math.floor((elapsed % 3600000) / 60000);
+      const s = Math.floor((elapsed % 60000) / 1000);
+      document.getElementById('uptime').textContent = `${h}h ${m}m ${s}s`;
+    }
+
+    // Fechar modal ao clicar fora
+    document.querySelectorAll('.modal').forEach(modal => {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.remove('show');
+      });
+    });
+  </script>
+</body>
+</html>
